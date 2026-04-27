@@ -350,10 +350,22 @@ function serializeClients(){
 }
 
 function updateGeoVisibility(){
-    // Show geo settings if ANY device uses vpn_geo or default policy is vpn_geo
     var defPolicy = document.getElementById('default_policy').value;
+    var isProxy = (defPolicy === 'proxy');
+
+    // Show/hide device rules section
+    var clientTable = document.getElementById('awg_client_table');
+    if(clientTable) clientTable.style.display = isProxy ? 'none' : '';
+    var addDevDiv = document.getElementById('awg_add_device_div');
+    if(addDevDiv) addDevDiv.style.display = isProxy ? 'none' : '';
+
+    // Show proxy info box
+    var proxyInfo = document.getElementById('proxy_mode_info');
+    if(proxyInfo) proxyInfo.style.display = isProxy ? '' : 'none';
+
+    // Show geo settings if any device uses vpn_geo or default is vpn_geo
     var hasGeo = (defPolicy === 'vpn_geo');
-    if(!hasGeo){
+    if(!isProxy && !hasGeo){
         var selects = document.querySelectorAll('.client_policy');
         for(var i = 0; i < selects.length; i++){
             if(selects[i].value === 'vpn_geo'){ hasGeo = true; break; }
@@ -1058,6 +1070,7 @@ function initAutocompleteIp(){
                             <option value="direct">Direct (no VPN)</option>
                             <option value="vpn_all">VPN — All Traffic</option>
                             <option value="vpn_geo">VPN — Geo Only</option>
+                            <option value="proxy">Proxy (Xray / External)</option>
                         </select>
                         <span style="color:#666; font-size:11px; margin-left:8px;">For devices not in the list below</span>
                         <span id="awg_active_rules" style="margin-left:12px; color:#666; font-size:11px;"></span>
@@ -1076,9 +1089,17 @@ function initAutocompleteIp(){
                 <tbody id="awg_client_rows">
                 </tbody>
                 </table>
-                <div style="margin-top:6px;">
+                <div style="margin-top:6px;" id="awg_add_device_div">
                     <input type="button" class="button_gen" value="+ Add Device" onclick="addClientRow('','','vpn_all');">
                     <input type="button" class="button_gen" value="+ From DHCP List" onclick="fetchDhcpClients();" style="margin-left:6px;">
+                </div>
+
+                <!-- ==================== PROXY MODE INFO ==================== -->
+                <div id="proxy_mode_info" style="display:none; border:1px solid #4aaa88; border-radius:4px; padding:10px 14px; margin-top:10px; font-size:12px; color:#4aaa88;">
+                    <b>Proxy Mode:</b> AWG tunnel is active. LAN device traffic is <b>not</b> routed through it automatically — your external orchestrator (e.g. Xray core) controls what goes through the tunnel.<br><br>
+                    Configure your Xray outbound to tag packets with <b>fwmark 0x100</b> (decimal 256). The router will route those packets through <b>awg0</b> to the AWG server.<br><br>
+                    Xray <code>streamSettings.sockopt</code> example:<br>
+                    <code style="font-size:10px; color:#8fc;">"sockopt": { "mark": 256 }</code>
                 </div>
 
                 <!-- ==================== GEO ROUTING ==================== -->
