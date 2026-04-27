@@ -323,6 +323,16 @@ setup_firewall(){
 
     local default_policy=$(get_setting awg_default_policy)
     [ -z "$default_policy" ] && default_policy="direct"
+
+    # --- Proxy mode: external orchestrator (Xray) handles routing decisions ---
+    if [ "$default_policy" = "proxy" ]; then
+        # Only install the fwmark→table rule; Xray marks packets with FWMARK
+        ip rule add fwmark "$FWMARK" lookup $RT_TABLE prio 98
+        log_msg "Proxy mode: fwmark $FWMARK -> table $RT_TABLE (Xray/external use)"
+        log_msg "Firewall configured: proxy mode (no LAN routing)"
+        return 0
+    fi
+
     local has_geo=false
 
     # --- Create ipset ---

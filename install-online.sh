@@ -1,10 +1,16 @@
 #!/bin/sh
 # =============================================================
 # AmneziaWG online installer for Asuswrt-Merlin
-# Usage: curl -sfL https://raw.githubusercontent.com/r0otx/asuswrt-merlin-amneziawg/main/install-online.sh | sh
+# Usage: curl -sfL https://raw.githubusercontent.com/k-g-a/asuswrt-merlin-amneziawg/copilot/add-proxy-mode-routing-policy/install-online.sh | sh
 # =============================================================
 
-REPO="r0otx/asuswrt-merlin-amneziawg"
+# Upstream repo used only to fetch binary releases (.ipk with amneziawg-go + awg)
+UPSTREAM_REPO="r0otx/asuswrt-merlin-amneziawg"
+# This fork provides the addon script and web UI page
+FORK_REPO="k-g-a/asuswrt-merlin-amneziawg"
+FORK_BRANCH="copilot/add-proxy-mode-routing-policy"
+
+ADDON_DIR="/jffs/addons/amneziawg"
 TMP_DIR=""
 
 echo ""
@@ -42,7 +48,7 @@ echo "Architecture: $PKG_ARCH"
 
 # Get latest release URL
 echo "Fetching latest release..."
-RELEASE_JSON=$(curl -sfL --connect-timeout 10 --max-time 15 "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null)
+RELEASE_JSON=$(curl -sfL --connect-timeout 10 --max-time 15 "https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest" 2>/dev/null)
 if [ -z "$RELEASE_JSON" ]; then
     echo "ERROR: Cannot reach GitHub API"
     echo "Check DNS and internet connectivity: ping github.com"
@@ -97,15 +103,35 @@ RC=$?
 # Cleanup
 rm -rf "$TMP_DIR"
 
-if [ $RC -eq 0 ]; then
-    echo ""
-    echo "============================================"
-    echo "  AmneziaWG $VERSION installed!"
-    echo "============================================"
-    echo "  Web UI:  VPN > AmneziaWG"
-    echo "  Start:   /opt/etc/init.d/S99amneziawg start"
-    echo ""
-else
+if [ $RC -ne 0 ]; then
     echo "ERROR: Installation failed (exit code $RC)"
     exit 1
 fi
+
+# Overwrite addon script and web UI page with this fork's versions,
+# since the upstream .ipk may not include fork-specific changes.
+echo "Fetching addon files from fork (${FORK_REPO}@${FORK_BRANCH})..."
+FORK_RAW="https://raw.githubusercontent.com/${FORK_REPO}/${FORK_BRANCH}"
+mkdir -p "$ADDON_DIR"
+if curl -sfL --connect-timeout 10 --max-time 30 \
+        "${FORK_RAW}/addon/amneziawg.sh" -o "$ADDON_DIR/amneziawg.sh" && \
+   curl -sfL --connect-timeout 10 --max-time 30 \
+        "${FORK_RAW}/addon/amneziawg_page.asp" -o "$ADDON_DIR/amneziawg_page.asp"; then
+    chmod +x "$ADDON_DIR/amneziawg.sh"
+    chmod 644 "$ADDON_DIR/amneziawg_page.asp"
+    # Re-register the web UI page
+    if [ -f /usr/sbin/helper.sh ]; then
+        "$ADDON_DIR/amneziawg.sh" install_page || true
+    fi
+    echo "Addon files updated from fork."
+else
+    echo "WARNING: Could not fetch fork addon files — upstream versions remain installed."
+fi
+
+echo ""
+echo "============================================"
+echo "  AmneziaWG $VERSION installed!"
+echo "============================================"
+echo "  Web UI:  VPN > AmneziaWG"
+echo "  Start:   /opt/etc/init.d/S99amneziawg start"
+echo ""
